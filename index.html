@@ -7,7 +7,7 @@
 <meta name="description" content="Mohamed Taha Enasraoui, Math & CS student at FSR Rabat. I build language models, inference engines and browser tools from scratch.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root{
   --bg:#ffffff;
@@ -19,7 +19,7 @@
   --accent:#2753e8;
   --accent-hover:#1c40c0;
   --r:6px;
-  --sans:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
   --mono:"JetBrains Mono",ui-monospace,monospace;
 }
 *{box-sizing:border-box}
@@ -36,9 +36,7 @@ p{text-wrap:pretty;margin:0}
 /* buttons: the only filled element on the page */
 .btn{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 20px;border-radius:var(--r);font:600 15px var(--sans);text-decoration:none;cursor:pointer;border:1.5px solid var(--accent);transition:background-color .15s,color .15s}
 .btn-primary{background:var(--accent);color:#fff}
-.btn-primary:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
 .btn-secondary{background:#fff;color:var(--accent)}
-.btn-secondary:hover{background:var(--accent);color:#fff}
 .btn svg{width:16px;height:16px}
 .row{display:flex;flex-wrap:wrap;gap:12px}
 
@@ -47,11 +45,10 @@ p{text-wrap:pretty;margin:0}
 
 /* header */
 header{padding:28px 0}
-header .wrap{display:flex;justify-content:space-between;align-items:center}
+header .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px 24px}
 header strong{font-weight:600}
 header nav{display:flex;gap:28px}
 header nav a{color:var(--ink-2);text-decoration:none;font-weight:500;font-size:15px}
-header nav a:hover{color:var(--accent)}
 
 /* intro */
 .intro{padding-block:72px 120px}
@@ -88,7 +85,6 @@ td.num strong{color:var(--ink);font-weight:600}
 .stack{color:var(--ink-3);font-size:14px;margin-bottom:16px}
 .links{display:flex;gap:20px;font-weight:600;font-size:15px}
 .links a{display:inline-flex;align-items:center;gap:6px;text-decoration:none}
-.links a:hover{text-decoration:underline}
 .links svg{width:15px;height:15px}
 
 /* all projects */
@@ -98,21 +94,27 @@ td.num strong{color:var(--ink);font-weight:600}
 .search::placeholder{color:var(--ink-3)}
 .filters{display:flex;gap:4px;flex-wrap:wrap}
 .f{height:36px;padding:0 12px;border:0;background:none;border-radius:var(--r);font:500 15px var(--sans);color:var(--ink-3);cursor:pointer}
-.f:hover{color:var(--ink)}
 .f[aria-pressed="true"]{background:var(--ink);color:#fff}
 .list{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
 .list li{border-bottom:1px solid var(--rule)}
-.list a{display:grid;grid-template-columns:minmax(180px,260px) 1fr 110px 60px;gap:24px;align-items:baseline;padding:18px 0;text-decoration:none;color:var(--ink-2)}
-.list a:hover .name{color:var(--accent)}
+.list a{display:grid;grid-template-columns:minmax(180px,260px) 1fr 110px 68px;gap:24px;align-items:baseline;padding:18px 0;text-decoration:none;color:var(--ink-2)}
 .name{font-weight:600;color:var(--ink);word-break:break-word}
 .desc{font-size:15px}
 .lang,.stars{font-size:14px;color:var(--ink-3)}
-.stars{text-align:right;font-variant-numeric:tabular-nums}
+.stars{display:inline-flex;align-items:center;justify-content:flex-end;gap:4px;font-variant-numeric:tabular-nums}
+.stars svg{width:13px;height:13px}
 @media(max-width:720px){.list a{grid-template-columns:1fr auto;gap:4px 16px}.desc{grid-column:1/-1;grid-row:2}.stars{display:none}}
 .status{color:var(--ink-3);font-size:15px;padding:20px 0}
-.skel span{display:block;height:14px;border-radius:3px;background:var(--soft);animation:pulse 1.2s ease-in-out infinite}
-@keyframes pulse{50%{opacity:.45}}
-@media(prefers-reduced-motion:reduce){.skel span{animation:none}.btn{transition:none}}
+.skel span{display:block;height:14px;border-radius:3px;background:var(--soft)}
+@media(hover:hover) and (pointer:fine){
+  .btn-primary:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
+  .btn-secondary:hover{background:var(--accent);color:#fff}
+  header nav a:hover{color:var(--accent)}
+  .links a:hover{text-decoration:underline}
+  .f:not([aria-pressed="true"]):hover{color:var(--ink)}
+  .list a:hover .name{color:var(--accent)}
+}
+@media(prefers-reduced-motion:reduce){.btn{transition:none}}
 
 /* contact */
 .contact h2{font-size:clamp(28px,3.6vw,38px);line-height:1.15;font-weight:700;max-width:22ch}
@@ -212,7 +214,7 @@ footer{padding:40px 0 56px;color:var(--ink-3);font-size:14px;border-top:1px soli
 
 <section class="wrap contact" id="contact">
   <h2>Looking for an internship or a research collaboration</h2>
-  <p>I'm most useful where ML meets systems: training, inference, performance work. Email is the fastest way to reach me.</p>
+  <p>I focus on machine learning internals and systems work: training, inference engines, and performance optimization. Reach me directly by email.</p>
   <div class="row">
     <a class="btn btn-primary" href="mailto:tahaenasraoui@gmail.com">tahaenasraoui@gmail.com</a>
     <a class="btn btn-secondary" href="https://www.linkedin.com/in/mohamed-taha-enasraoui-665a92231/" target="_blank" rel="noopener">LinkedIn</a>
@@ -243,31 +245,92 @@ const FALLBACK=[
  ["sloth-tidy","Local file organizer daemon with AI.","Python"],
  ["Open-source-book-downloader","Desktop app to download public-domain books from Gutenberg, Open Library and Google Books.","Python"],
  ["makefud-app","Finds healthy recipes from the ingredients in your fridge.","HTML"],
- ["ghost-shell","","TypeScript"],["gladiator-stream","","JavaScript"],["gh-profile","","Python"],
+ ["ghost-shell","CRT terminal simulator and interactive shell in TypeScript.","TypeScript"],
+ ["gladiator-stream","Interactive Twitch chat boss-raid overlay for OBS and Streamlabs.","JavaScript"],
+ ["gh-profile","GitHub profile metrics and developer showcase CLI in Python.","Python"],
  ["Mini-Projects","Small projects I made while learning.","Python"],
  ["taha","Source for this website.","HTML"]
 ].map(([name,description,language])=>({name,description,language,stargazers_count:null,html_url:`https://github.com/${USER}/${name}`}));
 
 const $=s=>document.querySelector(s);
-const esc=s=>(s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const SVG_NS="http://www.w3.org/2000/svg";
 let repos=[],lang="All",q="";
 
+function makeStarIcon(){
+  const svg=document.createElementNS(SVG_NS,"svg");
+  svg.setAttribute("class","i");
+  svg.setAttribute("viewBox","0 0 24 24");
+  svg.setAttribute("aria-hidden","true");
+  const poly=document.createElementNS(SVG_NS,"polygon");
+  poly.setAttribute("points","12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2");
+  svg.appendChild(poly);
+  return svg;
+}
+
 function skeleton(){
-  $("#list").innerHTML=Array.from({length:6},(_,i)=>`<li class="skel" aria-hidden="true"><a><span style="width:${60+i*7%30}%"></span><span style="width:${50+i*13%40}%"></span><span style="width:70%"></span><span></span></a></li>`).join("");
-  $("#status").textContent="Loading projects from GitHub…";
+  const listEl=$("#list");
+  listEl.replaceChildren();
+  const widths=[60,67,74,81,88,65];
+  for(let i=0;i<6;i++){
+    const li=document.createElement("li");
+    li.className="skel";
+    li.setAttribute("aria-hidden","true");
+    const a=document.createElement("a");
+    for(const w of [widths[i],50+(i*13)%40,70]){
+      const sp=document.createElement("span");
+      sp.style.width=`${w}%`;
+      a.appendChild(sp);
+    }
+    a.appendChild(document.createElement("span"));
+    li.appendChild(a);
+    listEl.appendChild(li);
+  }
+  $("#status").textContent="Loading projects from GitHub...";
 }
 function drawFilters(){
   const counts={};repos.forEach(r=>r.language&&(counts[r.language]=(counts[r.language]||0)+1));
   const langs=["All",...Object.keys(counts).sort((a,b)=>counts[b]-counts[a])];
-  $("#filters").innerHTML=langs.map(l=>`<button class="f" aria-pressed="${l===lang}" data-l="${esc(l)}">${esc(l)}</button>`).join("");
+  const filtersEl=$("#filters");
+  filtersEl.replaceChildren();
+  for(const l of langs){
+    const btn=document.createElement("button");
+    btn.className="f";
+    btn.setAttribute("aria-pressed",String(l===lang));
+    btn.dataset.l=l;
+    btn.textContent=l;
+    filtersEl.appendChild(btn);
+  }
 }
 function draw(){
   const list=repos.filter(r=>(lang==="All"||r.language===lang)&&(r.name+" "+(r.description||"")).toLowerCase().includes(q));
-  $("#list").innerHTML=list.map(r=>`<li><a href="${r.html_url}" target="_blank" rel="noopener">
-    <span class="name">${esc(r.name)}</span>
-    <span class="desc">${esc(r.description)||"No description yet."}</span>
-    <span class="lang">${esc(r.language)||""}</span>
-    <span class="stars">${r.stargazers_count?`${r.stargazers_count} ★`:""}</span></a></li>`).join("");
+  const listEl=$("#list");
+  listEl.replaceChildren();
+  for(const r of list){
+    const li=document.createElement("li");
+    const a=document.createElement("a");
+    a.href=r.html_url;
+    a.target="_blank";
+    a.rel="noopener";
+    const name=document.createElement("span");
+    name.className="name";
+    name.textContent=r.name||"";
+    const desc=document.createElement("span");
+    desc.className="desc";
+    desc.textContent=r.description||"No description yet.";
+    const lg=document.createElement("span");
+    lg.className="lang";
+    lg.textContent=r.language||"";
+    const stars=document.createElement("span");
+    stars.className="stars";
+    if(r.stargazers_count){
+      stars.appendChild(document.createTextNode(`${r.stargazers_count}`));
+      stars.appendChild(makeStarIcon());
+      stars.setAttribute("aria-label",`${r.stargazers_count} stars`);
+    }
+    a.append(name,desc,lg,stars);
+    li.appendChild(a);
+    listEl.appendChild(li);
+  }
   $("#status").textContent=list.length?`Showing ${list.length} of ${repos.length}`:"No projects match that search.";
 }
 $("#filters").addEventListener("click",e=>{const b=e.target.closest(".f");if(!b)return;lang=b.dataset.l;drawFilters();draw()});
