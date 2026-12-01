@@ -111,7 +111,7 @@ td.num strong{color:var(--ink);font-weight:600}
   .btn-secondary:hover{background:var(--accent);color:#fff}
   header nav a:hover{color:var(--accent)}
   .links a:hover{text-decoration:underline}
-  .f:hover{color:var(--ink)}
+  .f:not([aria-pressed="true"]):hover{color:var(--ink)}
   .list a:hover .name{color:var(--accent)}
 }
 @media(prefers-reduced-motion:reduce){.btn{transition:none}}
