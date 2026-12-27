@@ -98,8 +98,9 @@ h3{font-size:20px;line-height:1.3;font-weight:600;letter-spacing:-.015em;color:v
 .cap .row{flex:none}
 
 /* into the bear: the canvas stays put while the page scrolls over it */
-#gulp{position:relative;margin-top:clamp(88px,12vw,152px);background:#0f1211;color:#b4b8b4}
-#maw{position:sticky;top:0;display:block;width:100%;height:100vh;height:100lvh;margin-bottom:-100vh;margin-bottom:-100lvh}
+#gulp{position:relative;margin-top:clamp(88px,12vw,152px);background:linear-gradient(to top,var(--paper) 100lvh,#0f1211 0);color:#b4b8b4}
+.stage{position:absolute;inset:0;pointer-events:none}
+#maw{position:sticky;top:0;display:block;width:100%;height:100vh;height:100lvh}
 .run{position:relative;height:500vh;pointer-events:none}
 .words{position:sticky;top:0;padding:clamp(48px,9vh,96px) 20px 0;text-align:center;color:#b4b8b4}
 .words p{margin-top:14px}
@@ -115,7 +116,12 @@ h3{font-size:20px;line-height:1.3;font-weight:600;letter-spacing:-.015em;color:v
 .cubs canvas{position:absolute;left:0;bottom:0;image-rendering:pixelated}
 #gulp :focus-visible{outline-color:#fff}
 #gulp.still .run{height:150vh}
-#gulp.flat #maw{display:none}
+/* the way out: the family again, then daylight. The project list slides in over the last screen of it */
+.exit{height:290vh;height:290lvh;pointer-events:none}
+#everything{position:relative;margin-top:-100vh;margin-top:-100lvh;padding-top:clamp(72px,9vw,120px);min-height:100vh;min-height:100lvh}
+#gulp.flat{background:#0f1211}
+#gulp.flat .stage,#gulp.flat .exit{display:none}
+#gulp.flat+#everything{margin-top:0}
 #gulp.flat .run{height:auto}
 #gulp.flat .words p{display:none}
 @media(max-width:1000px){.apps .cap{flex-direction:column}}
@@ -133,7 +139,10 @@ h3{font-size:20px;line-height:1.3;font-weight:600;letter-spacing:-.015em;color:v
 .list em{font-style:normal;font-size:15px}
 .status{padding-top:18px;font-size:15px}
 
-.night{margin-top:clamp(88px,12vw,152px);padding-top:clamp(88px,11vw,140px);background:#0f1211;color:#b4b8b4;text-align:center;overflow:hidden}
+.night{position:relative;margin-top:clamp(88px,12vw,152px);padding-top:clamp(88px,11vw,140px);background:#0f1211;color:#b4b8b4;text-align:center;overflow:hidden}
+/* where paper meets night, the paper breaks up into dots */
+.night::before,#gulp.flat::before,#gulp.flat::after{content:"";position:absolute;inset:-1px 0 auto;height:64px;pointer-events:none;background:radial-gradient(circle,var(--paper) 6.6px,transparent 7.2px) 0 0px/9px 9px repeat-x,radial-gradient(circle,var(--paper) 5.4px,transparent 6.0px) 4.5px 9px/9px 9px repeat-x,radial-gradient(circle,var(--paper) 4.6px,transparent 5.2px) 0 18px/9px 9px repeat-x,radial-gradient(circle,var(--paper) 3.8px,transparent 4.4px) 4.5px 27px/9px 9px repeat-x,radial-gradient(circle,var(--paper) 3px,transparent 3.6px) 0 36px/9px 9px repeat-x,radial-gradient(circle,var(--paper) 2.2px,transparent 2.8px) 4.5px 45px/9px 9px repeat-x,radial-gradient(circle,var(--paper) 1.5px,transparent 2.1px) 0 54px/9px 9px repeat-x}
+#gulp.flat::after{inset:auto 0 -1px;transform:scaleY(-1)}
 .night .two{color:#f7f7f5}.night .two>span:first-child{color:#8d938e}
 .night p{max-width:46ch;margin:20px auto 32px}
 .night .row{justify-content:center;gap:12px}
@@ -233,7 +242,7 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 2
 </section>
 
 <div id="gulp">
-<canvas id="maw" aria-hidden="true"></canvas>
+<div class="stage"><canvas id="maw" aria-hidden="true"></canvas></div>
 <div class="run"><div class="words">
   <h2 class="two"><span>I also made some apps.</span><span>Then a bear ate them.</span></h2>
   <p>Keep scrolling to go in after them.</p>
@@ -278,6 +287,7 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 2
     </article>
   </div>
 </section>
+<div class="exit"></div>
 </div>
 
 <section class="wrap" id="everything">

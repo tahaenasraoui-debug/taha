@@ -32,8 +32,8 @@ float map(vec3 p){
     float l=smin(bone(p,L[i*4],L[i*4+1]),bone(p,L[i*4+1],L[i*4+2]),.1);
     l=smin(l,bone(p,L[i*4+2],L[i*4+3]),.07);
     d=smin(d,l,.16);}
-  return smin(d,skull(toHead(p)),.09);}
-float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+  return smin(d,skull(toHead(p)),.15);}
+float hash(vec2 p){uvec2 q=uvec2(ivec2(p*8.))*uvec2(1597334673u,3812015801u);uint n=(q.x^q.y)*1597334673u;n^=n>>15;n*=2246822519u;n^=n>>13;return float(n>>8)/16777216.;}
 float tone(vec2 px,vec2 cell){
   vec2 q=(px-foot)/scale;q.y=-q.y;
   float cy=cos(.62),sy=sin(.62),cp=cos(.16),sp=sin(.16);           // turned toward us, seen from slightly above
@@ -44,10 +44,10 @@ float tone(vec2 px,vec2 cell){
   if(hit){
     vec3 p=o+fw*t;vec3 n=vec3(0.);for(int i=Z;i<4;i++){vec3 e=2.*vec3(float(((i+3)>>1)&1),float((i>>1)&1),float(i&1))-1.;n+=e*map(p+e*.008);}n=normalize(n);
     vec3 h=toHead(p);vec3 a=vec3(h.x,h.y,abs(h.z));
-    if(length((h-vec3(.545,-.045,0.))/vec3(.040,.042,.055))<1.)return 0.;               // nose
-    if(length(a.xy-vec2(.168,.078))<.024&&a.z>.04)return 0.;
-    if(h.x>.17&&h.x<.50&&abs(h.y+.098+.05*(h.x-.2))<.0085)return .04;  // mouth line
-                  // eyes
+    if(a.z<.2&&skull(h)<.03){                                       // the face is only ever drawn on the head
+      if(length((h-vec3(.545,-.045,0.))/vec3(.040,.042,.055))<1.)return 0.;             // nose
+      if(length(a.xy-vec2(.168,.078))<.026&&a.z>.04)return 0.;                          // eyes
+      if(h.x>.17&&h.x<.50&&abs(h.y+.098+.05*(h.x-.2))<.0085)return .04;}                // mouth line
     float ao=0.,s=1.;for(int i=Z+1;i<5;i++){float r=.07*float(i);ao+=(r-map(p+n*r))*s;s*=.65;}
     ao=clamp(1.-ao*2.2,0.,1.);
     float key=max(dot(n,normalize(vec3(.35,.75,.55))),0.),rim=pow(1.-max(dot(n,-fw),0.),2.5);
@@ -131,14 +131,18 @@ void main(){
       roam += dt * .95 * walk;
       const ease = Math.min(1, dt * 4), side = (1 - k) ** 1.6;
       yaw += ((walk > .1 ? 0 : aim[0]) - yaw) * ease; pitch += ((walk > .1 ? 0 : aim[1]) - pitch) * ease;
-      const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+      // Looking down, the neck drops and the face stays turned aside: straight down at us, a long snout looks wrong.
+      const down = Math.max(0, -pitch), Y = yaw < 0 ? yaw * (1 - down * 1.15) : yaw, X = pitch + down * .5;
+      const cy = Math.cos(Y), sy = Math.sin(Y), cp = Math.cos(X), sp = Math.sin(X);
       const M = [[cy * cp, -cy * sp, sy], [sp, cp, 0], [-sy * cp, sy * sp, cy]];
+      // The neck does part of the work: it swings and lowers the head, the head only turns the rest of the way.
+      const lean = .27 + pitch * 1.15, turn = Y * .38, reach = .74 * Math.cos(lean);
       const t = calm.matches ? 0 : now / 1000, bob = Math.sin(roam * 10.7) * .02 * walk + Math.sin(t * 1.5) * .008;
       gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, cols, rows * 2); gl.useProgram(A.p);
       gl.uniform2f(A.u.view, W, H); gl.uniform2f(A.u.grid, g, g); gl.uniform1f(A.u.scale, scale);
       gl.uniform1f(A.u.time, t); gl.uniform1f(A.u.roam, roam); gl.uniform2f(A.u.foot, foot[0] - side * (W / 2 + scale * 1.6), foot[1]);
       gl.uniformMatrix3fv(A.u.look, false, [0, 1, 2].flatMap(c => [M[0][c], M[1][c], M[2][c]]));
-      gl.uniform3f(A.u.head, 1.33, 1.30 + bob, 0); gl.uniform4fv(A.u["L[0]"], legs(walk).flat());
+      gl.uniform3f(A.u.head, .62 + reach * Math.cos(turn), 1.10 + .74 * Math.sin(lean) + bob, -reach * Math.sin(turn)); gl.uniform4fv(A.u["L[0]"], legs(walk).flat());
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.useProgram(B.p);
       gl.uniform2f(B.u.view, W, canvas.height / dpr); gl.uniform2f(B.u.grid, g, g); gl.uniform1f(B.u.dpr, dpr);
@@ -150,7 +154,7 @@ void main(){
   addEventListener("pointermove", e => {
     if (!visible) return;
     const b = canvas.getBoundingClientRect(), hx = b.left + foot[0] + scale * 1.05, hy = b.top + foot[1] - scale * 1.2;
-    aim = [Math.max(-1.15, Math.min(.55, -.6 + (e.clientX - hx) / W * 1.8)), Math.max(-.45, Math.min(.5, (hy - e.clientY) / H * .9))];
+    aim = [Math.max(-.85, Math.min(.45, -.6 + (e.clientX - hx) / W * 1.8)), Math.max(-.42, Math.min(.32, (hy - e.clientY) / H * .7))];
   }, { passive: true });
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; last = 0; wake(); }, { threshold: .15 }).observe(canvas);
   new ResizeObserver(size).observe(canvas);

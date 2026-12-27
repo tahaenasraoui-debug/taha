@@ -1,5 +1,6 @@
 /* Scroll into the polar bear's mouth. One camera path: snow, jaws, throat, belly.
-   The same canvas stays behind the apps, so you read them from inside. */
+   The same canvas stays behind the apps, so you read them from inside,
+   then opens into daylight, which is the paper the next section is printed on. */
 (() => {
   const zone = document.getElementById("gulp"), canvas = document.getElementById("maw");
   const run = zone.querySelector(".run"), words = zone.querySelector(".words"), column = zone.querySelector(".wrap");
@@ -197,15 +198,20 @@ void main(){
   ink=vec4(shade(px)*quiet,0.,0.,1.);}`;
   const DOTS = `
 precision highp float;
-out vec4 paint;uniform sampler2D tex;uniform vec2 view,grid;uniform float dpr;
+out vec4 paint;uniform sampler2D tex;uniform vec2 view,grid;uniform float dpr,enter,leave,even;
+float daylight(vec2 c){                // 1 is solid paper: along the top on the way in, from the middle on the way out
+  float reach=length(view)*.5,soft=view.y*.34;
+  float hole=clamp((leave*(reach+soft)-length(c-view*vec2(.5,.52)))/soft,0.,1.);
+  return max(mix(hole,leave,even),enter>0.?1.-smoothstep(0.,enter,c.y-grid.y*.5):0.);}
 void main(){
   vec2 p=vec2(gl_FragCoord.x,view.y*dpr-gl_FragCoord.y)/dpr;
   float row=floor(p.y/grid.y),off=.5*mod(row,2.),col=floor(p.x/grid.x-off);
   vec2 c=vec2((col+.5+off)*grid.x,(row+.5)*grid.y);
   ivec2 q=ivec2(max(int(col),0),int(row)*2);
   float v=(texelFetch(tex,q,0).r+texelFetch(tex,q+ivec2(0,1),0).r)*.5;
-  float r=grid.x*.55*sqrt(v),a=v>.02?clamp((r-length(p-c))*dpr+.5,0.,1.):0.;
-  paint=vec4(mix(vec3(.059,.071,.067),vec3(.97,.975,.96),a),1.);}`;
+  float day=daylight(c),r=max(v>.02?grid.x*.55*sqrt(v):0.,grid.x*.78*sqrt(day)),a=r>0.?clamp((r-length(p-c))*dpr+.5,0.,1.):0.;
+  if(day>.995)a=1.;
+  paint=vec4(mix(vec3(.059,.071,.067),vec3(247.,247.,245.)/255.,a),1.);}`;
   const par = gl.getExtension("KHR_parallel_shader_compile");
   function program(fs) {
     const p = gl.createProgram();
@@ -260,23 +266,27 @@ void main(){
       const p = Math.min(1, at);
       const [y, z, open] = pose(p), belly = step(.80, 1, p), t = calm.matches ? 0 : now / 1000, wide = open * .74, bow = mix(.36, 0, open);
       words.style.opacity = calm.matches ? 1 - belly : 1 - step(.16, .34, p);
-      const inside = z < -.15, P = inside ? C : A, focal = Math.min(H * .82, W * 1.25), fade = 1 - step(1, 1 + H * .55 / len, at);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, cols, rows * 2); gl.useProgram(P.p);
-      gl.uniform2f(P.u.view, W, H); gl.uniform2f(P.u.grid, g, g); gl.uniform1f(P.u.focal, focal); gl.uniform1f(P.u.time, t);
-      gl.uniform1f(P.u.clear, column.clientWidth / 2);
-      gl.uniform3f(P.u.cam, Math.sin(t * .5) * .05 * (1 - step(.3, .6, p)), y, z);
-      if (inside) {
-        const tight = Math.max(.66, Math.min(1, W / focal / 1.75)), back = -6.1 - (1 - tight) * 4.8;      // squeeze together on phones
-        gl.uniform1f(C.u.lit, step(.15, 1.1, -z)); gl.uniform1f(C.u.away, back + .95); gl.uniform1f(C.u.wave, fade);
-        gl.uniform4fv(C.u["who[0]"], FAMILY.flatMap(([x, up, dz, size]) => [x * tight, -1.95 + up, back + dz, size]));
-        gl.uniform2fv(C.u["how[0]"], FAMILY.flatMap(b => [b[4], b[5]]));
-      } else {
-        gl.uniform1f(A.u.gape, open); gl.uniform1f(A.u.belly, belly);
-        gl.uniform2f(A.u.jaw, Math.cos(wide), Math.sin(wide)); gl.uniform2f(A.u.nod, Math.cos(bow), Math.sin(bow));
+      const left = column.getBoundingClientRect().bottom, out = Math.max(0, Math.min(1, .05 - left / H)), leave = out ** 1.5;   // apps gone: the family, then daylight
+      const inside = z < -.15, P = inside ? C : A, focal = Math.min(H * .82, W * 1.25), fade = Math.max(1 - step(1, 1 + H * .55 / len, at), step(H * .42, H * .1, left));
+      if (leave < 1) {                     // once it is all daylight there is no bear to draw
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, cols, rows * 2); gl.useProgram(P.p);
+        gl.uniform2f(P.u.view, W, H); gl.uniform2f(P.u.grid, g, g); gl.uniform1f(P.u.focal, focal); gl.uniform1f(P.u.time, t);
+        gl.uniform1f(P.u.clear, column.clientWidth / 2);
+        gl.uniform3f(P.u.cam, Math.sin(t * .5) * .05 * (1 - step(.3, .6, p)), y, z);
+        if (inside) {
+          const tight = Math.max(.66, Math.min(1, W / focal / 1.75)), back = -6.1 - (1 - tight) * 4.8;      // squeeze together on phones
+          gl.uniform1f(C.u.lit, step(.15, 1.1, -z)); gl.uniform1f(C.u.away, back + .95); gl.uniform1f(C.u.wave, fade);
+          gl.uniform4fv(C.u["who[0]"], FAMILY.flatMap(([x, up, dz, size]) => [x * tight, -1.95 + up, back + dz, size]));
+          gl.uniform2fv(C.u["how[0]"], FAMILY.flatMap(b => [b[4], b[5]]));
+        } else {
+          gl.uniform1f(A.u.gape, open); gl.uniform1f(A.u.belly, belly);
+          gl.uniform2f(A.u.jaw, Math.cos(wide), Math.sin(wide)); gl.uniform2f(A.u.nod, Math.cos(bow), Math.sin(bow));
+        }
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
       }
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.useProgram(B.p);
       gl.uniform2f(B.u.view, W, canvas.height / dpr); gl.uniform2f(B.u.grid, g, g); gl.uniform1f(B.u.dpr, dpr);
+      gl.uniform1f(B.u.enter, Math.max(0, Math.min(76, -top))); gl.uniform1f(B.u.leave, leave); gl.uniform1f(B.u.even, calm.matches ? 1 : 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     if (!calm.matches) wake();
