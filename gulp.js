@@ -3,7 +3,7 @@
    then opens into daylight, which is the paper the next section is printed on. */
 (async () => {
   const zone = document.getElementById("gulp"), canvas = document.getElementById("maw");
-  const run = zone.querySelector(".run"), words = zone.querySelector(".words"), column = zone.querySelector(".wrap");
+  const run = zone.querySelector(".run"), words = zone.querySelector(".words"), column = zone.querySelector(".wrap"), play = document.getElementById("play");
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   zone.classList.toggle("still", calm.matches); zone.classList.toggle("flat", !window.WebGL2RenderingContext);
   // One animation gets ready at a time, the hands first: doing them all at once froze the page while it loaded.
@@ -122,7 +122,7 @@ void main(){             // two samples per dot, on two texture rows
   const DEN = `
 precision highp float;
 out vec4 ink;uniform int Z;
-uniform vec2 view,grid;uniform float tall,focal,time,clear,lit,away,wave;uniform vec3 cam;uniform vec4 who[5];uniform vec2 how[5];  // place+size, turn+head size
+uniform vec2 view,grid;uniform float tall,walls,focal,time,clear,lit,away,wave;uniform vec3 cam;uniform vec4 who[5];uniform vec2 how[5];  // place+size, turn+head size
 float smin(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
 float egg(vec3 p,vec3 r){return (length(p/r)-1.)*min(r.x,min(r.y,r.z));}
 float bone(vec3 p,vec3 a,vec3 b,float r,float s){vec3 d=b-a,q=p-a;float t=clamp(dot(q,d)/dot(d,d),0.,1.);return length(q-d*t)-mix(r,s,t);}
@@ -197,7 +197,7 @@ float shade(vec2 px){
 void main(){
   vec2 f=floor(gl_FragCoord.xy);float s=step(tall,f.y),k=.25+.5*s;vec2 c=vec2(f.x,f.y-tall*s);   // lower half: first sample of each dot, upper half: second
   vec2 px=vec2((c.x+k+.5*mod(c.y,2.))*grid.x,(c.y+k)*grid.y);
-  float quiet=mix(1.,.028+.36*smoothstep(clear+10.,clear+120.,abs(px.x-view.x*.5)),1.-wave);
+  float quiet=mix(1.,walls*.38*smoothstep(clear+10.,clear+120.,abs(px.x-view.x*.5)),1.-wave);
   ink=vec4(shade(px)*quiet,0.,0.,1.);}`;
   const DOTS = `
 precision highp float;
@@ -271,11 +271,12 @@ void main(){
       const p = Math.min(1, at);
       const [y, z, open] = pose(p), belly = step(.80, 1, p), t = calm.matches ? 0 : now / 1000, wide = open * .74, bow = mix(.36, 0, open);
       words.style.opacity = calm.matches ? 1 - belly : 1 - step(.16, .34, p);
-      const left = column.getBoundingClientRect().bottom, out = Math.max(0, Math.min(1, .05 - left / H)), leave = out ** 1.5;   // apps gone: the family, then daylight
-      const inside = z < -.15, P = inside ? C : A, focal = Math.min(H * .82, W * 1.25), fade = Math.max(1 - step(1, 1 + H * .55 / len, at), step(H * .42, H * .1, left));
+      const toys = play.getBoundingClientRect(), walls = step(H * .35, H, toys.top);          // the walls go dark for the ragdolls
+      const left = toys.bottom, out = Math.max(0, Math.min(1, -.25 - left / H)), leave = out ** 1.5;   // apps gone: the family, then daylight
+      const inside = z < -.15, P = inside ? C : A, focal = Math.min(H * .82, W * 1.25), fade = Math.max(1 - step(1, 1 + H * .55 / len, at), step(H * .12, -H * .2, left));
       // Behind the app cards, and once it is all daylight, nothing you can see moves: keep the picture that is there.
-      const rest = !calm.matches && top > 0 && (leave === 1 || (fade === 0 && leave === 0 && goal >= 1));
-      const scene = rest ? 1 + leave : 0;
+      const rest = !calm.matches && top > 0 && (leave === 1 || (fade === 0 && leave === 0 && goal >= 1 && (walls === 0 || walls === 1)));
+      const scene = rest ? 1 + leave + walls * 2 : 0;
       if (scene && scene === still) return;
       if (before !== P || Math.abs(goal - was) > .2) whole = true;
       before = P; was = goal;
@@ -286,7 +287,7 @@ void main(){
         gl.uniform3f(P.u.cam, Math.sin(t * .5) * .05 * (1 - step(.3, .6, p)), y, z);
         if (inside) {
           const tight = Math.max(.66, Math.min(1, W / focal / 1.75)), back = -6.1 - (1 - tight) * 4.8;      // squeeze together on phones
-          gl.uniform1f(C.u.lit, step(.15, 1.1, -z)); gl.uniform1f(C.u.away, back + .95); gl.uniform1f(C.u.wave, fade);
+          gl.uniform1f(C.u.lit, step(.15, 1.1, -z)); gl.uniform1f(C.u.away, back + .95); gl.uniform1f(C.u.wave, fade); gl.uniform1f(C.u.walls, walls);
           gl.uniform4fv(C.u["who[0]"], FAMILY.flatMap(([x, up, dz, size], i) => [x * tight - (i === 3 ? (1 - tight) * .55 : 0), -1.95 + up, back + dz + (i === 3 ? (1 - tight) * .9 : 0), size]));
           gl.uniform2fv(C.u["how[0]"], FAMILY.flatMap(b => [b[4], b[5]]));
         } else {
