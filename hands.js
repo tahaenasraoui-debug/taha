@@ -99,7 +99,7 @@ void main(){
     return { p, u: new Proxy({}, { get: (c, k) => (c[k] ??= gl.getUniformLocation(p, k)) }) };
   }
   const ready = o => o.ok ||= (!par || gl.getProgramParameter(o.p, par.COMPLETION_STATUS_KHR)) && gl.getProgramParameter(o.p, gl.LINK_STATUS);
-  const march = program(HAND), dots = program(DOTS);
+  let march, dots;
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
@@ -201,12 +201,12 @@ void main(){
   function frame(now) {
     raf = 0;
     if (!visible) return;
-    if (!ready(march) || !ready(dots)) return void setTimeout(wake, 60);
+    if (!dots || !ready(march) || !ready(dots)) return void setTimeout(wake, 60);
     t0 ||= now;
     const enter = calm.matches ? 1 : 1 - (1 - Math.min(1, (now - t0) / 1200)) ** 4;
     ripples = ripples.filter(r => now - r.t < 800);
     const busy = enter < 1 || ripples.length || press.flat().some(p => p > .01) || held.flat().some(h => h > 0);
-    if (busy || now - last > 32) {
+    if (busy || now - last > 46) {
       const dt = Math.min(50, last ? now - last : 16); last = now;
       for (const s of [0, 1]) for (let f = 0; f < 5; f++) {
         const goal = held[s][f] > 0 ? 1 : 0; held[s][f] -= dt;
@@ -242,5 +242,12 @@ void main(){
   window.typeWithHands = ch => { const k = KEY[ch === " " ? "Space" : ch === "." ? "Period" : "Key" + ch.toUpperCase()]; if (k) tap(...k, false); };
 
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) { last = 0; wake(); } }).observe(hero);
-  new ResizeObserver(size).observe(hero);
+  size();
+  // Let the words appear first, then get the shaders ready, then let the bears do theirs.
+  window.dotsReady = new Promise(done => requestAnimationFrame(() => setTimeout(() => {
+    march = program(HAND); dots = program(DOTS);
+    (function look() { gl.isContextLost() || ready(march) && ready(dots) ? (wake(), done()) : setTimeout(look, 50); })();
+  })));
+  let seen = hero.clientWidth + "x" + hero.clientHeight;
+  new ResizeObserver(() => { const now = hero.clientWidth + "x" + hero.clientHeight; if (now !== seen) { seen = now; size(); } }).observe(hero);
 })();

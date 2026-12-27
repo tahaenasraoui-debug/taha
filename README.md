@@ -28,7 +28,7 @@ Plain HTML, CSS and JavaScript. No framework, no build step, no 3D models.
 | `gulp.js` | The bear you scroll into, and the family inside him |
 | `bear.js` | The bear at the bottom, who watches your cursor |
 
-The hands and bears are 3D shapes described by formulas in a WebGL2 shader. A first pass works out how bright each dot should be, and a second pass draws the dots. Shaders compile in the background so the page never waits for them, and the bear you scroll into draws less often on slow computers.
+The hands and bears are 3D shapes described by formulas in a WebGL2 shader. A first pass works out how bright each dot should be, and a second pass draws the dots. Shaders compile in the background, one animation at a time, so the page never waits for them. Each frame refreshes half of the samples, scenes stop drawing when nothing you can see is moving, and the bear you scroll into draws less often on slow computers.
 
 The project list comes from the GitHub API and falls back to a copy inside the page if GitHub can't be reached. If your device asks for reduced motion, the animations stay still.
 

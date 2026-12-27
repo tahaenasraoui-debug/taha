@@ -1,18 +1,21 @@
 /* Scroll into the polar bear's mouth. One camera path: snow, jaws, throat, belly.
    The same canvas stays behind the apps, so you read them from inside,
    then opens into daylight, which is the paper the next section is printed on. */
-(() => {
+(async () => {
   const zone = document.getElementById("gulp"), canvas = document.getElementById("maw");
   const run = zone.querySelector(".run"), words = zone.querySelector(".words"), column = zone.querySelector(".wrap");
-  const gl = canvas.getContext("webgl2", { alpha: false, antialias: false });
-  if (!gl || gl.isContextLost()) { zone.classList.add("flat"); return; }
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
-  zone.classList.toggle("still", calm.matches);
+  zone.classList.toggle("still", calm.matches); zone.classList.toggle("flat", !window.WebGL2RenderingContext);
+  // One animation gets ready at a time, the hands first: doing them all at once froze the page while it loaded.
+  const queue = window.dotsReady; let done; window.dotsReady = new Promise(r => done = r);
+  await queue;
+  const gl = canvas.getContext("webgl2", { alpha: false, antialias: false });
+  if (!gl || gl.isContextLost()) { zone.classList.add("flat"); return done(); }
 
   const FRAG = `
 precision highp float;
 out vec4 ink;            // r is brightness
-uniform int Z;           // always 0, stops the compiler unrolling the loops
+uniform float tall;uniform int Z;           // Z is always 0, stops the compiler unrolling the loops
 uniform vec2 view,grid;uniform float focal,time,gape,clear,belly;uniform vec3 cam;uniform vec2 jaw,nod;
 float smin(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
 float egg(vec3 p,vec3 r){return (length(p/r)-1.)*min(r.x,min(r.y,r.z));}
@@ -64,7 +67,7 @@ vec2 map(vec3 p){
     if(to<d){d=to;m=2.;}
     float th=teeth(h,j);if(th<d){d=th;m=3.;}}
   return vec2(d,m);}
-float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float hash(vec2 p){uvec2 q=uvec2(ivec2(p*8.))*uvec2(1597334673u,3812015801u);uint n=(q.x^q.y)*1597334673u;n^=n>>15;n*=2246822519u;n^=n>>13;return float(n>>8)/16777216.;}
 float noise(vec3 p){vec3 i=floor(p),f=p-i;f=f*f*(3.-2.*f);
   float a=mix(mix(hash(i.xy+i.z*17.),hash(i.xy+vec2(1.,0.)+i.z*17.),f.x),mix(hash(i.xy+vec2(0.,1.)+i.z*17.),hash(i.xy+1.+i.z*17.),f.x),f.y);i.z+=1.;
   return mix(a,mix(mix(hash(i.xy+i.z*17.),hash(i.xy+vec2(1.,0.)+i.z*17.),f.x),mix(hash(i.xy+vec2(0.,1.)+i.z*17.),hash(i.xy+1.+i.z*17.),f.x),f.y),f.z);}
@@ -113,13 +116,13 @@ float shade(vec2 px,vec2 cell){
   if(f>.9935)g=max(g,.10+.32*hash(cell.xx+1.7));
   return g;}
 void main(){             // two samples per dot, on two texture rows
-  vec2 f=floor(gl_FragCoord.xy),c=vec2(f.x,floor(f.y*.5));float k=.25+.5*(f.y-c.y*2.);
+  vec2 f=floor(gl_FragCoord.xy);float s=step(tall,f.y),k=.25+.5*s;vec2 c=vec2(f.x,f.y-tall*s);   // lower half: first sample of each dot, upper half: second
   ink=vec4(shade(vec2((c.x+k+.5*mod(c.y,2.))*grid.x,(c.y+k)*grid.y),c),0.,0.,1.);}`;
   // The den. Takes over inside the throat, where all you can see ahead is the tunnel.
   const DEN = `
 precision highp float;
 out vec4 ink;uniform int Z;
-uniform vec2 view,grid;uniform float focal,time,clear,lit,away,wave;uniform vec3 cam;uniform vec4 who[5];uniform vec2 how[5];  // place+size, turn+head size
+uniform vec2 view,grid;uniform float tall,focal,time,clear,lit,away,wave;uniform vec3 cam;uniform vec4 who[5];uniform vec2 how[5];  // place+size, turn+head size
 float smin(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
 float egg(vec3 p,vec3 r){return (length(p/r)-1.)*min(r.x,min(r.y,r.z));}
 float bone(vec3 p,vec3 a,vec3 b,float r,float s){vec3 d=b-a,q=p-a;float t=clamp(dot(q,d)/dot(d,d),0.,1.);return length(q-d*t)-mix(r,s,t);}
@@ -192,13 +195,13 @@ float shade(vec2 px){
   float dim=smoothstep(-1.,-2.6,p.z);
   return clamp(v*mix(1.,lit,dim),0.,1.)*1.;}
 void main(){
-  vec2 f=floor(gl_FragCoord.xy),c=vec2(f.x,floor(f.y*.5));float k=.25+.5*(f.y-c.y*2.);
+  vec2 f=floor(gl_FragCoord.xy);float s=step(tall,f.y),k=.25+.5*s;vec2 c=vec2(f.x,f.y-tall*s);   // lower half: first sample of each dot, upper half: second
   vec2 px=vec2((c.x+k+.5*mod(c.y,2.))*grid.x,(c.y+k)*grid.y);
   float quiet=mix(1.,.028+.36*smoothstep(clear+10.,clear+120.,abs(px.x-view.x*.5)),1.-wave);
   ink=vec4(shade(px)*quiet,0.,0.,1.);}`;
   const DOTS = `
 precision highp float;
-out vec4 paint;uniform sampler2D tex;uniform vec2 view,grid;uniform float dpr,enter,leave,even;
+out vec4 paint;uniform sampler2D tex;uniform vec2 view,grid;uniform float dpr,enter,leave,even;uniform int tall;
 float daylight(vec2 c){                // 1 is solid paper: along the top on the way in, from the middle on the way out
   float reach=length(view)*.5,soft=view.y*.34;
   float hole=clamp((leave*(reach+soft)-length(c-view*vec2(.5,.52)))/soft,0.,1.);
@@ -207,8 +210,8 @@ void main(){
   vec2 p=vec2(gl_FragCoord.x,view.y*dpr-gl_FragCoord.y)/dpr;
   float row=floor(p.y/grid.y),off=.5*mod(row,2.),col=floor(p.x/grid.x-off);
   vec2 c=vec2((col+.5+off)*grid.x,(row+.5)*grid.y);
-  ivec2 q=ivec2(max(int(col),0),int(row)*2);
-  float v=(texelFetch(tex,q,0).r+texelFetch(tex,q+ivec2(0,1),0).r)*.5;
+  ivec2 q=ivec2(max(int(col),0),int(row));
+  float v=(texelFetch(tex,q,0).r+texelFetch(tex,q+ivec2(0,tall),0).r)*.5;
   float day=daylight(c),r=max(v>.02?grid.x*.55*sqrt(v):0.,grid.x*.78*sqrt(day)),a=r>0.?clamp((r-length(p-c))*dpr+.5,0.,1.):0.;
   if(day>.995)a=1.;
   paint=vec4(mix(vec3(.059,.071,.067),vec3(247.,247.,245.)/255.,a),1.);}`;
@@ -223,7 +226,8 @@ void main(){
     return { p, u: new Proxy({}, { get: (c, k) => (c[k] ??= gl.getUniformLocation(p, k)) }) };
   }
   const ready = o => o.ok ||= (!par || gl.getProgramParameter(o.p, par.COMPLETION_STATUS_KHR)) && gl.getProgramParameter(o.p, gl.LINK_STATUS);
-  const A = program(FRAG), B = program(DOTS), C = program(DEN), tex = gl.createTexture(), fbo = gl.createFramebuffer();
+  let A, B, C;
+  const tex = gl.createTexture(), fbo = gl.createFramebuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
@@ -238,7 +242,7 @@ void main(){
   }
   // Dad, mum, a cub on dad's head, one waving, one small one. x, height, z, size, turn, head size.
   const FAMILY = [[-1.15, 0, -.35, 1, .28, 1], [1.12, 0, -.45, .92, -.26, 1], [-1.19, 1.42, -.30, .36, .2, 1.3], [.42, 0, -.75, .52, -.1, 1.25], [-1.88, 0, .35, .46, .5, 1.3]];
-  let W = 0, H, dpr, g, cols, rows, raf = 0, last = 0, visible = false, at = null, pace = 30;
+  let W = 0, H, dpr, g, cols, rows, raf = 0, last = 0, visible = false, at = null, pace = 30, spot = 0, turn = 0, whole = true, still = 0, before = null, was = 0;
   function size() {
     W = canvas.clientWidth; H = canvas.clientHeight; if (!W) return;
     dpr = Math.min(devicePixelRatio || 1, 2);
@@ -250,26 +254,33 @@ void main(){
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-    last = 0; wake();
+    last = 0; whole = true; still = 0; wake();
   }
   function frame(now) {
     raf = 0; if (!visible) return;
-    if (!ready(A) || !ready(B) || !ready(C)) return void setTimeout(wake, 60);
+    if (!C || !ready(A) || !ready(B) || !ready(C)) return void setTimeout(wake, 60);
     if (now - last > pace) {
       const gap = last ? now - last : 16, dt = Math.min(60, gap); last = now;
-      // Struggling? Draw less often, never with bigger dots. It speeds up again by itself.
-      pace = gap > pace + 34 && gap < 400 ? Math.min(90, pace * 1.15) : Math.max(30, pace * .97);
       const top = -zone.getBoundingClientRect().top, len = run.offsetHeight - H;
       let goal = Math.max(0, top / Math.max(1, len));
       if (calm.matches) goal = top > H * .5 ? Math.max(1, top / len) : .42;
+      // Struggling? Draw less often, never with bigger dots. It speeds up again by itself.
+      pace = gap > pace + 34 && gap < 400 ? Math.min(90, pace * 1.15) : Math.max(Math.abs(top - spot) > 1 || at === null || Math.abs(at - goal) > .002 ? 30 : 46, pace * .97);
+      spot = top;
       at = at === null || calm.matches || Math.abs(goal - at) > 1.5 ? goal : at + (goal - at) * Math.min(1, dt / 90);
       const p = Math.min(1, at);
       const [y, z, open] = pose(p), belly = step(.80, 1, p), t = calm.matches ? 0 : now / 1000, wide = open * .74, bow = mix(.36, 0, open);
       words.style.opacity = calm.matches ? 1 - belly : 1 - step(.16, .34, p);
       const left = column.getBoundingClientRect().bottom, out = Math.max(0, Math.min(1, .05 - left / H)), leave = out ** 1.5;   // apps gone: the family, then daylight
       const inside = z < -.15, P = inside ? C : A, focal = Math.min(H * .82, W * 1.25), fade = Math.max(1 - step(1, 1 + H * .55 / len, at), step(H * .42, H * .1, left));
+      // Behind the app cards, and once it is all daylight, nothing you can see moves: keep the picture that is there.
+      const rest = !calm.matches && top > 0 && (leave === 1 || (fade === 0 && leave === 0 && goal >= 1));
+      const scene = rest ? 1 + leave : 0;
+      if (scene && scene === still) return;
+      if (before !== P || Math.abs(goal - was) > .2) whole = true;
+      before = P; was = goal;
       if (leave < 1) {                     // once it is all daylight there is no bear to draw
-        gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, cols, rows * 2); gl.useProgram(P.p);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.useProgram(P.p); gl.uniform1f(P.u.tall, rows);
         gl.uniform2f(P.u.view, W, H); gl.uniform2f(P.u.grid, g, g); gl.uniform1f(P.u.focal, focal); gl.uniform1f(P.u.time, t);
         gl.uniform1f(P.u.clear, column.clientWidth / 2);
         gl.uniform3f(P.u.cam, Math.sin(t * .5) * .05 * (1 - step(.3, .6, p)), y, z);
@@ -282,17 +293,24 @@ void main(){
           gl.uniform1f(A.u.gape, open); gl.uniform1f(A.u.belly, belly);
           gl.uniform2f(A.u.jaw, Math.cos(wide), Math.sin(wide)); gl.uniform2f(A.u.nod, Math.cos(bow), Math.sin(bow));
         }
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        // Two samples per dot. Each frame refreshes one and keeps the other from the frame before.
+        turn ^= 1;
+        for (const s of whole || rest || calm.matches ? [0, 1] : [turn]) { gl.viewport(0, s * rows, cols, rows); gl.drawArrays(gl.TRIANGLES, 0, 3); }
       }
+      whole = false; still = scene;
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.useProgram(B.p);
-      gl.uniform2f(B.u.view, W, canvas.height / dpr); gl.uniform2f(B.u.grid, g, g); gl.uniform1f(B.u.dpr, dpr);
+      gl.uniform2f(B.u.view, W, canvas.height / dpr); gl.uniform2f(B.u.grid, g, g); gl.uniform1f(B.u.dpr, dpr); gl.uniform1i(B.u.tall, rows);
       gl.uniform1f(B.u.enter, Math.max(0, Math.min(76, -top))); gl.uniform1f(B.u.leave, leave); gl.uniform1f(B.u.even, calm.matches ? 1 : 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     if (!calm.matches) wake();
   }
   function wake() { if (!raf && visible) raf = requestAnimationFrame(frame); }
-  if (calm.matches) addEventListener("scroll", wake, { passive: true });
-  new IntersectionObserver(([e]) => { visible = e.isIntersecting; last = 0; pace = 30; if (!visible) at = null; wake(); }).observe(canvas);
-  new ResizeObserver(size).observe(canvas);
+  addEventListener("scroll", wake, { passive: true });
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; last = 0; pace = 30; whole = true; still = 0; if (!visible) at = null; wake(); }).observe(canvas);
+  size();
+  A = program(FRAG); B = program(DOTS); C = program(DEN);
+  (function look() { if (gl.isContextLost() || [A, B, C].every(ready)) { wake(); done(); } else setTimeout(look, 50); })();
+  let seen = canvas.clientWidth + "x" + canvas.clientHeight;
+  new ResizeObserver(() => { const now = canvas.clientWidth + "x" + canvas.clientHeight; if (now !== seen) { seen = now; size(); } }).observe(canvas);
 })();

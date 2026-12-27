@@ -322,8 +322,8 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 2
 </nav>
 
 <script src="hands.js"></script>
-<script src="bear.js"></script>
 <script src="gulp.js"></script>
+<script src="bear.js"></script>
 <script>
 const $=s=>document.querySelector(s);
 const calm=matchMedia("(prefers-reduced-motion:reduce)");
@@ -453,7 +453,7 @@ var LEGS=[
 [".KWWWKKK..KWWWWKK........","..KWWGGK...KWWGGK........","..KWWWGGK..KWWWGGK.......","...KKKKK....KKKKK........"],
 [".KGGKWWWK.KGGKWWWK.......","KGGK..KWWKKGGK.KWWK......","KGGGK.KWWWKGGGK.KWWWK....",".KKK...KKK..KKK..KKK....."]];
 function drawCub(cv,step=0,flip=false){
-  const c=cv.getContext("2d"),ink={K:"#111",W:"#fff",G:"#cfd6d8"};
+  const c=cv.getContext("2d",{willReadFrequently:true}),ink={K:"#111",W:"#fff",G:"#cfd6d8"};
   c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,50,28);c.setTransform(flip?-2:2,0,0,2,flip?50:0,0);
   // light edge first, so the bear reads on black as well as on white
   const rows=[...BODY,...LEGS[step]];
@@ -464,7 +464,7 @@ function drawCub(cv,step=0,flip=false){
 /* ---------- The bears' little ones, living on top of the apps ---------- */
 const NAP=["...KKKKKKK.....KK........","..KWWWWWWWKK.KKWWKKK.....",".KWWWWWWWWWWKWWWWWWWK....","KWWWWWWWWWWWWWWWWKKWWKK..","KWWWWWWWWWWWWWWWWWWWWKKK.",".KGGGGGGWWWWGGGGGGGGGK...","..KKKKKKKKKKKKKKKKKKK...."];
 function drawNap(cv,t){
-  const c=cv.getContext("2d"),ink={K:"#111",W:"#fff",G:"#cfd6d8"},up=Math.floor(t/900)%2;
+  const c=cv.getContext("2d",{willReadFrequently:true}),ink={K:"#111",W:"#fff",G:"#cfd6d8"},up=Math.floor(t/900)%2;
   c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,64,40);c.setTransform(2,0,0,2,0,0);
   for(const pass of[0,1])NAP.forEach((r,y)=>[...r].forEach((p,x)=>{if(p===".")return;
     const Y=y+12+(up&&y<5?1:0);c.fillStyle=pass?ink[p]:"#fff";pass?c.fillRect(x,Y,1,1):c.fillRect(x-.5,Y-.5,2,2)}));

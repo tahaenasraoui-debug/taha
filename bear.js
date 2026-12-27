@@ -1,13 +1,16 @@
 /* A 3D polar bear drawn as white halftone dots. It walks in through the snow, then watches the pointer. */
-(() => {
+(async () => {
   const canvas = document.getElementById("bear");
+  // One animation gets ready at a time, the hands first: doing them all at once froze the page while it loaded.
+  const queue = window.dotsReady; let done; window.dotsReady = new Promise(r => done = r);
+  await queue;
   const gl = canvas?.getContext("webgl2", { alpha: true, antialias: false, premultipliedAlpha: true });
   if (!gl || gl.isContextLost()) return;
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   const FRAG = `
 precision highp float;
 out vec4 ink;uniform int Z;   // Z is always 0, stops the compiler unrolling the loops
-uniform vec2 view,grid;uniform float scale,time,roam;uniform vec2 foot;
+uniform vec2 view,grid;uniform float tall,scale,time,roam;uniform vec2 foot;
 uniform mat3 look;uniform vec3 head;uniform vec4 L[16];
 float smin(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
 float bone(vec3 p,vec4 a,vec4 b){vec3 d=b.xyz-a.xyz,q=p-a.xyz;float t=clamp(dot(q,d)/dot(d,d),0.,1.);return length(q-d*t)-mix(a.w,b.w,t);}
@@ -61,18 +64,18 @@ float tone(vec2 px,vec2 cell){
   float fall=floor(time*7.+hash(vec2(cell.x,3.))*90.),f=hash(vec2(cell.x,cell.y-fall));
   if(f>.9935)g=max(g,.10+.32*hash(cell.xx+1.7));
   return g;}
-void main(){                // two samples per dot, on two texture rows
-  vec2 f=floor(gl_FragCoord.xy),c=vec2(f.x,floor(f.y*.5));float k=.25+.5*(f.y-c.y*2.);
+void main(){                // two samples per dot: the first in the lower half of the texture, the second in the upper
+  vec2 f=floor(gl_FragCoord.xy);float s=step(tall,f.y),k=.25+.5*s;vec2 c=vec2(f.x,f.y-tall*s);
   ink=vec4(vec3(tone(vec2((c.x+k+.5*mod(c.y,2.))*grid.x,(c.y+k)*grid.y),c)),1.);}`;
   const DOTS = `
 precision highp float;
-out vec4 paint;uniform sampler2D tex;uniform vec2 view,grid;uniform float dpr;
+out vec4 paint;uniform sampler2D tex;uniform vec2 view,grid;uniform float dpr;uniform int tall;
 void main(){
   vec2 p=vec2(gl_FragCoord.x,view.y*dpr-gl_FragCoord.y)/dpr;
   float row=floor(p.y/grid.y),off=.5*mod(row,2.),col=floor(p.x/grid.x-off);
   vec2 c=vec2((col+.5+off)*grid.x,(row+.5)*grid.y);
-  ivec2 q=ivec2(int(col),int(row)*2);
-  float v=(texelFetch(tex,q,0).r+texelFetch(tex,q+ivec2(0,1),0).r)*.5;
+  ivec2 q=ivec2(int(col),int(row));
+  float v=(texelFetch(tex,q,0).r+texelFetch(tex,q+ivec2(0,tall),0).r)*.5;
   if(col<0.)v=0.;
   float r=grid.x*.55*sqrt(v),a=v>.02?clamp((r-length(p-c))*dpr+.5,0.,1.):0.;
   paint=vec4(vec3(.97,.975,.96)*a,a);}`;
@@ -88,12 +91,13 @@ void main(){
     return { p, u: new Proxy({}, { get: (c, k) => (c[k] ??= gl.getUniformLocation(p, k)) }) };
   }
   const ready = o => o.ok ||= (!par || gl.getProgramParameter(o.p, par.COMPLETION_STATUS_KHR)) && gl.getProgramParameter(o.p, gl.LINK_STATUS);
-  const A = program(FRAG), B = program(DOTS), tex = gl.createTexture(), fbo = gl.createFramebuffer();
+  let A, B;
+  const tex = gl.createTexture(), fbo = gl.createFramebuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 
-  let W, H, dpr, g, cols, rows, scale, foot, raf = 0, last = 0, t0 = 0, visible = false;
+  let W, H, dpr, g, cols, rows, scale, foot, raf = 0, last = 0, t0 = 0, visible = false, half = 0, whole = true, pace = 30;
   let yaw = -.3, pitch = 0, aim = [-.3, 0], roam = 0;
   function size() {
     W = canvas.clientWidth; H = canvas.clientHeight; if (!W) return;
@@ -106,7 +110,7 @@ void main(){
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-    last = 0; wake();
+    last = 0; whole = true; wake();
   }
   function legs(walk) {
     const out = [];
@@ -124,8 +128,8 @@ void main(){
   }
   function frame(now) {
     raf = 0; if (!visible) return;
-    if (!ready(A) || !ready(B)) return void setTimeout(wake, 60);
-    if (now - last > 30) {
+    if (!B || !ready(A) || !ready(B)) return void setTimeout(wake, 60);
+    if (now - last > pace) {
       const dt = Math.min(60, last ? now - last : 16) / 1000; last = now; t0 ||= now;
       const k = calm.matches ? 1 : Math.min(1, (now - t0) / 4200), walk = calm.matches ? 0 : Math.min(1, (1 - k) * 4);
       roam += dt * .95 * walk;
@@ -138,14 +142,17 @@ void main(){
       // The neck does part of the work: it swings and lowers the head, the head only turns the rest of the way.
       const lean = .27 + pitch * 1.15, turn = Y * .38, reach = .74 * Math.cos(lean);
       const t = calm.matches ? 0 : now / 1000, bob = Math.sin(roam * 10.7) * .02 * walk + Math.sin(t * 1.5) * .008;
-      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, cols, rows * 2); gl.useProgram(A.p);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.useProgram(A.p); gl.uniform1f(A.u.tall, rows);
       gl.uniform2f(A.u.view, W, H); gl.uniform2f(A.u.grid, g, g); gl.uniform1f(A.u.scale, scale);
       gl.uniform1f(A.u.time, t); gl.uniform1f(A.u.roam, roam); gl.uniform2f(A.u.foot, foot[0] - side * (W / 2 + scale * 1.6), foot[1]);
       gl.uniformMatrix3fv(A.u.look, false, [0, 1, 2].flatMap(c => [M[0][c], M[1][c], M[2][c]]));
       gl.uniform3f(A.u.head, .62 + reach * Math.cos(turn), 1.10 + .74 * Math.sin(lean) + bob, -reach * Math.sin(turn)); gl.uniform4fv(A.u["L[0]"], legs(walk).flat());
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      // Each frame refreshes one sample per dot and keeps the other from the frame before. Slower once he stands still.
+      half ^= 1; pace = walk || Math.abs(aim[0] - yaw) + Math.abs(aim[1] - pitch) > .02 ? 30 : 46;
+      for (const s of whole || calm.matches ? [0, 1] : [half]) { gl.viewport(0, s * rows, cols, rows); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+      whole = false;
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.useProgram(B.p);
-      gl.uniform2f(B.u.view, W, canvas.height / dpr); gl.uniform2f(B.u.grid, g, g); gl.uniform1f(B.u.dpr, dpr);
+      gl.uniform2f(B.u.view, W, canvas.height / dpr); gl.uniform2f(B.u.grid, g, g); gl.uniform1f(B.u.dpr, dpr); gl.uniform1i(B.u.tall, rows);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     if (!calm.matches) wake();
@@ -156,6 +163,10 @@ void main(){
     const b = canvas.getBoundingClientRect(), hx = b.left + foot[0] + scale * 1.05, hy = b.top + foot[1] - scale * 1.2;
     aim = [Math.max(-.85, Math.min(.45, -.6 + (e.clientX - hx) / W * 1.8)), Math.max(-.42, Math.min(.32, (hy - e.clientY) / H * .7))];
   }, { passive: true });
-  new IntersectionObserver(([e]) => { visible = e.isIntersecting; last = 0; wake(); }, { threshold: .15 }).observe(canvas);
-  new ResizeObserver(size).observe(canvas);
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; last = 0; whole = true; wake(); }, { threshold: .15 }).observe(canvas);
+  size();
+  A = program(FRAG); B = program(DOTS);
+  (function look() { if (gl.isContextLost() || [A, B].every(ready)) { wake(); done(); } else setTimeout(look, 50); })();
+  let seen = canvas.clientWidth + "x" + canvas.clientHeight;
+  new ResizeObserver(() => { const now = canvas.clientWidth + "x" + canvas.clientHeight; if (now !== seen) { seen = now; size(); } }).observe(canvas);
 })();
