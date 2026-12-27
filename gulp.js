@@ -238,12 +238,12 @@ void main(){
   }
   // Dad, mum, a cub on dad's head, one waving, one small one. x, height, z, size, turn, head size.
   const FAMILY = [[-1.15, 0, -.35, 1, .28, 1], [1.12, 0, -.45, .92, -.26, 1], [-1.19, 1.42, -.30, .36, .2, 1.3], [.42, 0, -.75, .52, -.1, 1.25], [-1.88, 0, .35, .46, .5, 1.3]];
-  let W = 0, H, dpr, g, cols, rows, raf = 0, last = 0, visible = false, at = null, coarse = 1, slow = 0;
+  let W = 0, H, dpr, g, cols, rows, raf = 0, last = 0, visible = false, at = null, pace = 30;
   function size() {
     W = canvas.clientWidth; H = canvas.clientHeight; if (!W) return;
     dpr = Math.min(devicePixelRatio || 1, 2);
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-    g = Math.max(3.4, Math.min(5.6, Math.sqrt(W * H) / 245)) * coarse;
+    g = Math.max(dpr >= 2 ? 2.4 : 3, Math.min(7, Math.sqrt(W * H) / 300));
     cols = Math.ceil(W / g) + 1; rows = Math.ceil(H / g) + 1;
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, cols, rows * 2, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
@@ -255,10 +255,10 @@ void main(){
   function frame(now) {
     raf = 0; if (!visible) return;
     if (!ready(A) || !ready(B) || !ready(C)) return void setTimeout(wake, 60);
-    if (now - last > 30) {
+    if (now - last > pace) {
       const gap = last ? now - last : 16, dt = Math.min(60, gap); last = now;
-      slow = gap > 58 && gap < 400 ? slow + 1 : Math.max(0, slow - .5);               // too slow here: use bigger dots
-      if (slow > 10 && coarse < 2) { coarse *= 1.3; slow = 0; return void size(); }
+      // Struggling? Draw less often, never with bigger dots. It speeds up again by itself.
+      pace = gap > pace + 34 && gap < 400 ? Math.min(90, pace * 1.15) : Math.max(30, pace * .97);
       const top = -zone.getBoundingClientRect().top, len = run.offsetHeight - H;
       let goal = Math.max(0, top / Math.max(1, len));
       if (calm.matches) goal = top > H * .5 ? Math.max(1, top / len) : .42;
@@ -276,7 +276,7 @@ void main(){
         if (inside) {
           const tight = Math.max(.66, Math.min(1, W / focal / 1.75)), back = -6.1 - (1 - tight) * 4.8;      // squeeze together on phones
           gl.uniform1f(C.u.lit, step(.15, 1.1, -z)); gl.uniform1f(C.u.away, back + .95); gl.uniform1f(C.u.wave, fade);
-          gl.uniform4fv(C.u["who[0]"], FAMILY.flatMap(([x, up, dz, size]) => [x * tight, -1.95 + up, back + dz, size]));
+          gl.uniform4fv(C.u["who[0]"], FAMILY.flatMap(([x, up, dz, size], i) => [x * tight - (i === 3 ? (1 - tight) * .55 : 0), -1.95 + up, back + dz + (i === 3 ? (1 - tight) * .9 : 0), size]));
           gl.uniform2fv(C.u["how[0]"], FAMILY.flatMap(b => [b[4], b[5]]));
         } else {
           gl.uniform1f(A.u.gape, open); gl.uniform1f(A.u.belly, belly);
@@ -293,6 +293,6 @@ void main(){
   }
   function wake() { if (!raf && visible) raf = requestAnimationFrame(frame); }
   if (calm.matches) addEventListener("scroll", wake, { passive: true });
-  new IntersectionObserver(([e]) => { visible = e.isIntersecting; last = 0; slow = 0; if (!visible) at = null; wake(); }).observe(canvas);
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; last = 0; pace = 30; if (!visible) at = null; wake(); }).observe(canvas);
   new ResizeObserver(size).observe(canvas);
 })();
