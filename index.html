@@ -100,7 +100,7 @@ h3{font-size:20px;line-height:1.3;font-weight:600;letter-spacing:-.015em;color:v
 /* into the bear: the canvas stays put while the page scrolls over it */
 #gulp{position:relative;margin-top:clamp(88px,12vw,152px);background:#0f1211;color:#b4b8b4}
 #maw{position:sticky;top:0;display:block;width:100%;height:100vh;height:100lvh;margin-bottom:-100vh;margin-bottom:-100lvh}
-.run{position:relative;height:420vh;pointer-events:none}
+.run{position:relative;height:500vh;pointer-events:none}
 .words{position:sticky;top:0;padding:clamp(48px,9vh,96px) 20px 0;text-align:center;color:#b4b8b4}
 .words p{margin-top:14px}
 #gulp .two{color:#f7f7f5}
@@ -110,6 +110,9 @@ h3{font-size:20px;line-height:1.3;font-weight:600;letter-spacing:-.015em;color:v
 #apps{position:relative;padding-block:clamp(56px,8vw,96px) clamp(96px,12vw,160px)}
 #apps .pill{color:#f7f7f5;border-color:#3a403c;background:#0f1211}
 #apps .shot{background:#1f2422}
+.apps article{position:relative}
+.cubs{position:absolute;z-index:1;left:22px;right:22px;bottom:calc(100% - 3px);height:40px;pointer-events:none}
+.cubs canvas{position:absolute;left:0;bottom:0;image-rendering:pixelated}
 #gulp :focus-visible{outline-color:#fff}
 #gulp.still .run{height:150vh}
 #gulp.flat #maw{display:none}
@@ -236,7 +239,7 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 2
   <p>Keep scrolling to go in after them.</p>
 </div></div>
 <section class="wrap" id="apps">
-  <h2 class="two"><span>It's dark in here,</span><span>but they all still run.</span></h2>
+  <h2 class="two"><span>A family lives in here.</span><span>They look after my apps.</span></h2>
   <div class="apps">
     <article id="kgb">
       <a class="shot" href="https://kgb-theta.vercel.app" tabindex="-1" aria-hidden="true"><img src="img/kgb.webp" alt="" width="1280" height="800" loading="lazy"></a>
@@ -447,6 +450,46 @@ function drawCub(cv,step=0,flip=false){
   for(const pass of[0,1])rows.forEach((r,y)=>[...r].forEach((p,x)=>{if(p===".")return;
     if(!pass){c.fillStyle="#ffffff";c.fillRect(x-.5,y-.5,2,2)}else{c.fillStyle=ink[p];c.fillRect(x,y,1,1)}}));
 }
+
+/* ---------- The bears' little ones, living on top of the apps ---------- */
+const NAP=["...KKKKKKK.....KK........","..KWWWWWWWKK.KKWWKKK.....",".KWWWWWWWWWWKWWWWWWWK....","KWWWWWWWWWWWWWWWWKKWWKK..","KWWWWWWWWWWWWWWWWWWWWKKK.",".KGGGGGGWWWWGGGGGGGGGK...","..KKKKKKKKKKKKKKKKKKK...."];
+function drawNap(cv,t){
+  const c=cv.getContext("2d"),ink={K:"#111",W:"#fff",G:"#cfd6d8"},up=Math.floor(t/900)%2;
+  c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,64,40);c.setTransform(2,0,0,2,0,0);
+  for(const pass of[0,1])NAP.forEach((r,y)=>[...r].forEach((p,x)=>{if(p===".")return;
+    const Y=y+12+(up&&y<5?1:0);c.fillStyle=pass?ink[p]:"#fff";pass?c.fillRect(x,Y,1,1):c.fillRect(x-.5,Y-.5,2,2)}));
+  const z=(x,y,s)=>{c.fillRect(x,y,s,1);c.fillRect(x,y+s-1,s,1);for(let i=1;i<s-1;i++)c.fillRect(x+s-1-i,y+i,1,1)};
+  c.fillStyle="#f7f7f5";const k=Math.floor(t/700)%3;if(k>0)z(22,8,3);if(k>1)z(26,2,4);
+}
+(()=>{
+  // Each entry: [kind, size, where it starts, delay behind the leader]
+  const HOMES={kgb:[["nap",1,.72]],pyrowatch:[["walk",1,.1,0],["walk",.5,.1,52],["walk",.5,.1,84]],halfset:[["walk",1,.5,0],["walk",.5,.5,52],["nap",1,.9]],verdant:[["walk",.5,.3,0],["walk",.5,.3,34]],kinetictype:[["nap",1,.12]],vaultledger:[["walk",1,.6,0]],gladiator:[["nap",1,.4],["walk",.5,.8,0]]};
+  const all=[];
+  for(const[id,cubs]of Object.entries(HOMES)){
+    const box=document.createElement("div");box.className="cubs";box.setAttribute("aria-hidden","true");const home={box,on:false,cubs:[]};
+    for(const[kind,size,at,lag=0]of cubs){const cv=document.createElement("canvas");
+      cv.width=kind==="nap"?64:50;cv.height=kind==="nap"?40:28;cv.style.width=cv.width*size+"px";cv.style.height=cv.height*size+"px";
+      box.append(cv);home.cubs.push({cv,kind,size,at,lag})}
+    $("#"+id).prepend(box);all.push(home);home.off=all.length*3777;
+  }
+  function pose(home,t){
+    const W=home.box.clientWidth;
+    for(const b of home.cubs){
+      if(b.kind==="nap"){b.cv.style.transform=`translateX(${Math.round(b.at*(W-64))}px)`;drawNap(b.cv,t);continue}
+      // stroll to one end, stand about, come back
+      const room=Math.max(1,W-50),leg=room/22*1000,rest=2600,loop=2*(leg+rest);
+      let u=(t+home.off+b.at*leg-b.lag/22*1000)%loop;if(u<0)u+=loop;
+      const back=u>=leg+rest;if(back)u-=leg+rest;
+      const go=Math.min(1,u/leg),gap=b.lag*.8,x=gap+(back?1-go:go)*Math.max(0,room-2*gap)+(1-b.size)*25;   // little ones wait behind mum
+      b.cv.style.transform=`translateX(${Math.round(x)}px)`;
+      drawCub(b.cv,go<1?[0,1,2,1][Math.floor(t/(b.size<1?110:170))%4]:0,back);
+    }
+  }
+  if(calm.matches){const still=()=>all.forEach(h=>pose(h,4000));still();addEventListener("resize",still);return}
+  const eye=new IntersectionObserver(es=>es.forEach(e=>{all.find(h=>h.box===e.target).on=e.isIntersecting}));
+  all.forEach(h=>eye.observe(h.box));
+  let last=0;(function tick(now){if(now-last>50){last=now;all.forEach(h=>h.on&&pose(h,now))}requestAnimationFrame(tick)})(0);
+})();
 
 /* ---------- Floating menu ---------- */
 (()=>{

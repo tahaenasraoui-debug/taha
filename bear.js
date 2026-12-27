@@ -2,7 +2,7 @@
 (() => {
   const canvas = document.getElementById("bear");
   const gl = canvas?.getContext("webgl2", { alpha: true, antialias: false, premultipliedAlpha: true });
-  if (!gl) return;
+  if (!gl || gl.isContextLost()) return;
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   const FRAG = `
 precision highp float;

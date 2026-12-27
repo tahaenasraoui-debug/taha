@@ -4,7 +4,7 @@
   const zone = document.getElementById("gulp"), canvas = document.getElementById("maw");
   const run = zone.querySelector(".run"), words = zone.querySelector(".words"), column = zone.querySelector(".wrap");
   const gl = canvas.getContext("webgl2", { alpha: false, antialias: false });
-  if (!gl) { zone.classList.add("flat"); return; }
+  if (!gl || gl.isContextLost()) { zone.classList.add("flat"); return; }
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   zone.classList.toggle("still", calm.matches);
 
@@ -22,9 +22,7 @@ vec3 toJaw(vec3 h){h-=HINGE;return vec3(h.x,h.y*jaw.x+h.z*jaw.y,h.z*jaw.x-h.y*ja
 float tube(vec3 p){      // distance to the wall of the throat and belly, from inside
   float in1=smoothstep(-1.1,-3.2,p.z),y=mix(-.42-.24*max(p.z,0.),-1.15,in1);
   float r=mix(.27*smoothstep(1.05,.35,p.z),1.28,in1)*gape;
-  float throat=.022*sin(p.z*19.)*smoothstep(.45,-.1,p.z)*(1.-in1);
-  float rib=.27*pow(.5+.5*cos(p.z*4.6),4.)*in1;
-  return length(p.xy-vec2(0.,y))-r+throat+rib+.03*in1*sin(time*1.3);}
+  return length(p.xy-vec2(0.,y))-r;}
 float teeth(vec3 h,vec3 j){
   vec3 s=vec3(abs(h.x),h.yz),k=vec3(abs(j.x),j.yz);
   float d=smin(bone(s,vec3(.180,-.24,1.18),vec3(.190,-.36,1.225),.055,.038),bone(s,vec3(.190,-.36,1.225),vec3(.176,-.49,1.20),.038,.004),.02);
@@ -116,6 +114,87 @@ float shade(vec2 px,vec2 cell){
 void main(){             // two samples per dot, on two texture rows
   vec2 f=floor(gl_FragCoord.xy),c=vec2(f.x,floor(f.y*.5));float k=.25+.5*(f.y-c.y*2.);
   ink=vec4(shade(vec2((c.x+k+.5*mod(c.y,2.))*grid.x,(c.y+k)*grid.y),c),0.,0.,1.);}`;
+  // The den. Takes over inside the throat, where all you can see ahead is the tunnel.
+  const DEN = `
+precision highp float;
+out vec4 ink;uniform int Z;
+uniform vec2 view,grid;uniform float focal,time,clear,lit,away,wave;uniform vec3 cam;uniform vec4 who[5];uniform vec2 how[5];  // place+size, turn+head size
+float smin(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
+float egg(vec3 p,vec3 r){return (length(p/r)-1.)*min(r.x,min(r.y,r.z));}
+float bone(vec3 p,vec3 a,vec3 b,float r,float s){vec3 d=b-a,q=p-a;float t=clamp(dot(q,d)/dot(d,d),0.,1.);return length(q-d*t)-mix(r,s,t);}
+vec3 local(vec3 p,int i){p=(p-who[i].xyz)/who[i].w;float c=cos(how[i].x),s=sin(how[i].x);return vec3(p.x*c-p.z*s,p.y,p.x*s+p.z*c);}
+vec3 headOf(vec3 q,int i){q-=vec3(0.,1.20,.08);float a=.06*sin(time*1.1+float(i)*2.3),c=cos(a),s=sin(a);return vec3(q.x*c+q.y*s,q.y*c-q.x*s,q.z)/how[i].y;}
+float sitter(vec3 q,int i){            // one bear, sitting down, facing us
+  float far=length(q-vec3(0.,.8,.1))-1.25;if(far>.35)return far;
+  vec3 s=vec3(abs(q.x),q.yz);
+  float d=egg(q-vec3(0.,.55,0.),vec3(.52,.60+.012*sin(time*1.6+float(i)),.47));
+  bool up=i==3&&q.x<0.;
+  vec3 paw=up?vec3(.74+.09*sin(time*5.)*wave,1.30,.22):vec3(.36,.46,.46);
+  d=smin(d,bone(s,vec3(.36,.76,.08),paw,.155,.125),.14);
+  d=smin(d,bone(s,vec3(.28,.18,.16),vec3(.42,.16,.62),.20,.165),.12);
+  vec3 h=headOf(q,i),e=vec3(abs(h.x),h.yz);
+  float k=egg(h,vec3(.37,.325,.33));
+  k=smin(k,egg(h-vec3(0.,-.085,.29),vec3(.175,.135,.20)),.10);
+  k=smin(k,length((e-vec3(.265,.265,-.03))*vec3(1.,1.,1.5))-.095,.05);
+  return smin(d,k*how[i].y,.12);}
+const float FLOOR=-1.95;
+vec2 map(vec3 p){                      // y: 0 wall, 1 floor, 2 bear, 3 log, 4 light
+  float in1=smoothstep(-1.1,-3.2,p.z),y=mix(-.42-.24*max(p.z,0.),-.75,in1);
+  float room=length(p.xy-vec2(0.,y))-mix(.27*smoothstep(1.05,.35,p.z),.9,in1);
+  room=max(room,-p.z-5.);
+  room=smin(room,egg(p-vec3(0.,-.45,-6.9),vec3(4.2,2.5,3.9)),.6);
+  vec2 o=vec2(-room*.8,0.);
+  float f=p.y-FLOOR-.05*sin(p.x*1.7+1.)*sin(p.z*1.3);if(f<o.x)o=vec2(f,1.);
+  for(int i=Z;i<5;i++){float b=sitter(local(p,i),i)*who[i].w;if(b<o.x)o=vec2(b,2.);}
+  vec3 c=(p-vec3(-.12,FLOOR,away))/.66;                                                // campfire, two thirds size
+  if(length(c)<.9){
+    vec3 s=vec3(abs(c.x),c.yz);
+    float l=min(bone(c,vec3(-.30,.07,.10),vec3(.28,.10,-.10),.065,.065),bone(c,vec3(.28,.07,.14),vec3(-.24,.12,-.12),.065,.065));
+    l*=.66;if(l<o.x)o=vec2(l,3.);
+    float sway=c.y*c.y*.22*sin(time*5.-c.y*5.);vec3 w=c-vec3(sway,0.,0.);               // three tongues of flame
+    float fl=smin(bone(w,vec3(0.,.17,0.),vec3(.02,.74,0.),.185,.010),bone(w,vec3(-.12,.13,.03),vec3(-.21,.50+.05*sin(time*8.),.03),.105,.008),.05);
+    fl=smin(fl,bone(w,vec3(.12,.13,.03),vec3(.23,.42+.06*sin(time*9.+2.),.03),.10,.008),.05)*.46;
+    if(fl<o.x)o=vec2(fl,4.);}
+  else o.x=min(o.x,(length(c)-.8)*.66);
+  float bx=clamp(floor(p.x/.42+.5),-7.,7.)*.42;                                       // fairy lights
+  float by=.95-.30*abs(sin(bx*1.05+.5))-.0*bx;
+  float bulb=length(p-vec3(bx,by,away-1.95))-.050;if(bulb<o.x)o=vec2(bulb,4.);
+  return o;}
+float shade(vec2 px){
+  vec3 rd=normalize(vec3((px.x-view.x*.5)/focal,(view.y*.5-px.y)/focal,-1.));
+  float t=.02;vec2 h=vec2(0.);bool hit=false;
+  for(int i=Z;i<90;i++){h=map(cam+rd*t);if(h.x<.0025*(1.+t)){hit=true;break;}t+=h.x*.85;if(t>14.)break;}
+  if(!hit)return 0.;
+  vec3 p=cam+rd*t,n=vec3(0.);
+  if(h.y>3.5)return lit*(p.y>0.?1.:mix(1.,.42,smoothstep(.12,.46,p.y-FLOOR+.5*abs(p.x+.12))));
+  for(int i=Z;i<4;i++){vec3 e=2.*vec3(float(((i+3)>>1)&1),float((i>>1)&1),float(i&1))-1.;n+=e*map(p+e*.006).x;}
+  n=normalize(n);
+  vec3 fire=vec3(-.12,FLOOR+.45,away)-p;float fd=length(fire);
+  float flick=1.+.06*sin(time*9.)+.04*sin(time*14.3),lamp=max(dot(n,-rd),0.);
+  float glow=max(dot(n,fire/fd)*.7+.3,0.)*flick/(1.+.28*fd*fd);
+  float v;
+  if(h.y>2.5)v=.10+.35*glow;
+  else if(h.y>1.5){
+    float best=9.;vec3 q=p,hd=p;int who_=0;
+    for(int i=Z;i<5;i++){vec3 l=local(p,i);float b=sitter(l,i)*who[i].w;if(b<best){best=b;q=l;hd=headOf(l,i);who_=i;}}
+    vec3 e=vec3(abs(hd.x),hd.yz),s=vec3(abs(q.x),q.yz);
+    if(length((hd-vec3(0.,-.035,.475))/vec3(.070,.052,.06))<1.)return .03;                  // nose
+    if(hd.z>.1&&length(e.xy-vec2(.140,.055))<.043)return length(hd.xy-vec2(sign(hd.x)*.14-.013,.070))<.014?.9*lit:.02;  // eyes
+    float ao=0.,w=1.;for(int i=Z+1;i<4;i++){float r=.07*float(i);ao+=(r-map(p+n*r).x)*w;w*=.6;}
+    v=(.16+.62*max(dot(n,normalize(vec3(-.35,.6,.7))),0.)+.75*glow)*mix(.3,1.,clamp(1.-ao*2.4,0.,1.));
+    if(who_==0&&q.y>.86&&q.y<1.02&&length(q.xz)<.50&&hd.y<-.12)v*=mod(atan(q.x,q.z)*6.,2.)<1.?.20:.42;      // dad's scarf
+    if(length(s.xy-vec2(.42,.17))<.075&&q.z>.70)v*=.35;}                                      // soles
+  else if(h.y>.5){
+    float sh=1.;for(int i=Z;i<5;i++)sh*=mix(.35,1.,smoothstep(.35,.85,length((p.xz-who[i].xz)/who[i].w-vec2(0.,.15))));
+    v=min(.08+.62*glow,.46)*sh*mix(.35,1.,smoothstep(.25,.75,length((p.xz-vec2(0.,away-.25))*vec2(1.,.6))));}
+  else{v=mix((.03+.46*lamp)*exp(-t*.85),.04+.30*glow+.07*lamp,smoothstep(-1.2,-3.2,p.z));}
+  float dim=smoothstep(-1.,-2.6,p.z);
+  return clamp(v*mix(1.,lit,dim),0.,1.)*1.;}
+void main(){
+  vec2 f=floor(gl_FragCoord.xy),c=vec2(f.x,floor(f.y*.5));float k=.25+.5*(f.y-c.y*2.);
+  vec2 px=vec2((c.x+k+.5*mod(c.y,2.))*grid.x,(c.y+k)*grid.y);
+  float quiet=mix(1.,.028+.36*smoothstep(clear+10.,clear+120.,abs(px.x-view.x*.5)),1.-wave);
+  ink=vec4(shade(px)*quiet,0.,0.,1.);}`;
   const DOTS = `
 precision highp float;
 out vec4 paint;uniform sampler2D tex;uniform vec2 view,grid;uniform float dpr;
@@ -138,19 +217,21 @@ void main(){
     return { p, u: new Proxy({}, { get: (c, k) => (c[k] ??= gl.getUniformLocation(p, k)) }) };
   }
   const ready = o => o.ok ||= (!par || gl.getProgramParameter(o.p, par.COMPLETION_STATUS_KHR)) && gl.getProgramParameter(o.p, gl.LINK_STATUS);
-  const A = program(FRAG), B = program(DOTS), tex = gl.createTexture(), fbo = gl.createFramebuffer();
+  const A = program(FRAG), B = program(DOTS), C = program(DEN), tex = gl.createTexture(), fbo = gl.createFramebuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 
   const mix = (a, b, t) => a + (b - a) * t, step = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
   // Scroll progress, then where the camera is and how wide the jaws are.
-  const PATH = [[0, -.42, 5.5], [.14, -.36, 5.2], [.40, -.04, 3.9], [.46, -.13, 3.3], [.55, -.64, 1.9], [.62, -.65, 1.15], [.68, -.53, .45], [.76, -.43, -.2], [1, -1.15, -3.8]];
+  const PATH = [[0, -.42, 5.5], [.14, -.36, 5.2], [.40, -.04, 3.9], [.46, -.13, 3.3], [.54, -.64, 1.9], [.59, -.65, 1.15], [.64, -.53, .45], [.69, -.43, -.2], [.76, -.50, -1.3], [.90, -1.0, -2.75], [1, -1.0, -2.85]];
   function pose(p) {
     let i = 1; while (i < PATH.length - 1 && p > PATH[i][0]) i++;
     const a = PATH[i - 1], b = PATH[i], t = Math.max(0, Math.min(1, (p - a[0]) / (b[0] - a[0])));
     return [mix(a[1], b[1], t), mix(a[2], b[2], t), step(.16, .38, p)];
   }
+  // Dad, mum, a cub on dad's head, one waving, one small one. x, height, z, size, turn, head size.
+  const FAMILY = [[-1.15, 0, -.35, 1, .28, 1], [1.12, 0, -.45, .92, -.26, 1], [-1.19, 1.42, -.30, .36, .2, 1.3], [.42, 0, -.75, .52, -.1, 1.25], [-1.88, 0, .35, .46, .5, 1.3]];
   let W = 0, H, dpr, g, cols, rows, raf = 0, last = 0, visible = false, at = null, coarse = 1, slow = 0;
   function size() {
     W = canvas.clientWidth; H = canvas.clientHeight; if (!W) return;
@@ -167,23 +248,32 @@ void main(){
   }
   function frame(now) {
     raf = 0; if (!visible) return;
-    if (!ready(A) || !ready(B)) return void setTimeout(wake, 60);
+    if (!ready(A) || !ready(B) || !ready(C)) return void setTimeout(wake, 60);
     if (now - last > 30) {
       const gap = last ? now - last : 16, dt = Math.min(60, gap); last = now;
       slow = gap > 58 && gap < 400 ? slow + 1 : Math.max(0, slow - .5);               // too slow here: use bigger dots
       if (slow > 10 && coarse < 2) { coarse *= 1.3; slow = 0; return void size(); }
       const top = -zone.getBoundingClientRect().top, len = run.offsetHeight - H;
       let goal = Math.max(0, top / Math.max(1, len));
-      if (calm.matches) goal = top > H * .5 ? 1 : .42;
+      if (calm.matches) goal = top > H * .5 ? Math.max(1, top / len) : .42;
       at = at === null || calm.matches || Math.abs(goal - at) > 1.5 ? goal : at + (goal - at) * Math.min(1, dt / 90);
-      const p = Math.min(1, at), deep = calm.matches ? 0 : Math.max(0, at - 1) * len / H;
+      const p = Math.min(1, at);
       const [y, z, open] = pose(p), belly = step(.80, 1, p), t = calm.matches ? 0 : now / 1000, wide = open * .74, bow = mix(.36, 0, open);
       words.style.opacity = calm.matches ? 1 - belly : 1 - step(.16, .34, p);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, cols, rows * 2); gl.useProgram(A.p);
-      gl.uniform2f(A.u.view, W, H); gl.uniform2f(A.u.grid, g, g);
-      gl.uniform1f(A.u.focal, Math.min(H * .82, W * 1.25)); gl.uniform1f(A.u.time, t); gl.uniform1f(A.u.gape, open);
-      gl.uniform1f(A.u.belly, belly); gl.uniform1f(A.u.clear, column.clientWidth / 2);
-      gl.uniform3f(A.u.cam, Math.sin(t * .5) * .05 * (1 - step(.3, .6, p)), y, z - deep * .22); gl.uniform2f(A.u.jaw, Math.cos(wide), Math.sin(wide)); gl.uniform2f(A.u.nod, Math.cos(bow), Math.sin(bow));
+      const inside = z < -.15, P = inside ? C : A, focal = Math.min(H * .82, W * 1.25), fade = 1 - step(1, 1 + H * .55 / len, at);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, cols, rows * 2); gl.useProgram(P.p);
+      gl.uniform2f(P.u.view, W, H); gl.uniform2f(P.u.grid, g, g); gl.uniform1f(P.u.focal, focal); gl.uniform1f(P.u.time, t);
+      gl.uniform1f(P.u.clear, column.clientWidth / 2);
+      gl.uniform3f(P.u.cam, Math.sin(t * .5) * .05 * (1 - step(.3, .6, p)), y, z);
+      if (inside) {
+        const tight = Math.max(.66, Math.min(1, W / focal / 1.75)), back = -6.1 - (1 - tight) * 4.8;      // squeeze together on phones
+        gl.uniform1f(C.u.lit, step(.15, 1.1, -z)); gl.uniform1f(C.u.away, back + .95); gl.uniform1f(C.u.wave, fade);
+        gl.uniform4fv(C.u["who[0]"], FAMILY.flatMap(([x, up, dz, size]) => [x * tight, -1.95 + up, back + dz, size]));
+        gl.uniform2fv(C.u["how[0]"], FAMILY.flatMap(b => [b[4], b[5]]));
+      } else {
+        gl.uniform1f(A.u.gape, open); gl.uniform1f(A.u.belly, belly);
+        gl.uniform2f(A.u.jaw, Math.cos(wide), Math.sin(wide)); gl.uniform2f(A.u.nod, Math.cos(bow), Math.sin(bow));
+      }
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.useProgram(B.p);
       gl.uniform2f(B.u.view, W, canvas.height / dpr); gl.uniform2f(B.u.grid, g, g); gl.uniform1f(B.u.dpr, dpr);
