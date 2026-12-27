@@ -2,6 +2,8 @@
 
 Personal portfolio website for **Mohamed Taha Enasraoui**, presenting core machine learning and systems engineering work (`Hybrid-0.1-85M`, `mundus-0.1-85-230M`, `kinetictype-cv`, `kgb`) plus a searchable, language-filterable directory synced with GitHub and a resilient offline fallback catalog.
 
+**[Open the website](https://tahaenasraoui-debug.github.io/taha/)**
+
 ## Preview
 
 ![Portfolio Preview](docs/assets/demo.gif)
